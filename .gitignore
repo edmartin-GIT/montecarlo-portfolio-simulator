@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.claude/
+.streamlit/
+*.egg-info/
+dist/
+build/
+.env
+venv/
+.venv/
