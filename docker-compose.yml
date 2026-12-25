@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     user: "1000:1000"
     environment:
-      APP_REF: "3266718c0342cdb632ef0e0f6f081db97e8fddd9"
+      APP_REF: "6912fa9179702a7a8e75ff1962a84e2f4c072b8e"
       HOME: /tmp
       PYTHONUNBUFFERED: "1"
     command:
