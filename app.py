@@ -78,8 +78,13 @@ with st.sidebar:
 # --- Main Area ---
 if run_simulation:
     # Validation
-    tickers_clean = [t for t in tickers if t]
-    weights_arr = np.array(weights[: len(tickers_clean)])
+    # Keep each weight attached to its ticker; repeated tickers are combined
+    weight_by_ticker = {}
+    for t, w in zip(tickers, weights):
+        if t:
+            weight_by_ticker[t] = weight_by_ticker.get(t, 0.0) + w
+    tickers_clean = list(weight_by_ticker)
+    weights_arr = np.array(list(weight_by_ticker.values()))
 
     if len(tickers_clean) == 0:
         st.error("Enter at least one ticker.")
@@ -112,8 +117,14 @@ if run_simulation:
         if missing:
             st.warning(f"Could not find data for: {', '.join(missing)}. Proceeding with available tickers.")
             tickers_clean = [t for t in tickers_clean if t in data.columns]
-            weights_arr = weights_arr[: len(tickers_clean)]
+            weights_arr = np.array([weight_by_ticker[t] for t in tickers_clean])
+            if weights_arr.sum() <= 0:
+                st.error("None of the tickers with a weight above 0 returned data.")
+                st.stop()
             weights_arr = weights_arr / weights_arr.sum()  # renormalize
+
+        # yfinance returns columns alphabetically; match the order of weights_arr
+        data = data[tickers_clean]
 
     returns = data.pct_change().dropna()
 
@@ -145,13 +156,17 @@ if run_simulation:
 
     # Run simulation
     with st.spinner(f"Running {num_simulations:,} simulations..."):
-        np.random.seed(None)
-        random_returns = np.random.normal(
-            portfolio_return, portfolio_volatility, (days_to_simulate, num_simulations)
+        # float32 and in-place steps cut peak memory on the largest run by more than half
+        price_paths = np.random.default_rng().standard_normal(
+            (days_to_simulate, num_simulations), dtype=np.float32
         )
-        price_paths = initial_investment * np.exp(np.cumsum(random_returns, axis=0))
+        price_paths *= portfolio_volatility
+        price_paths += portfolio_return
+        np.cumsum(price_paths, axis=0, out=price_paths)
+        np.exp(price_paths, out=price_paths)
+        price_paths *= initial_investment
 
-    final_values = price_paths[-1, :]
+    final_values = price_paths[-1, :].astype(np.float64)
 
     # Key metrics
     st.divider()
