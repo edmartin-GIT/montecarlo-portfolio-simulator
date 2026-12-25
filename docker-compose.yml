@@ -1,0 +1,54 @@
+# https://montecarlo.curiositylogic.cloud, behind the VPS's existing Traefik.
+# To release a new version: set APP_REF to a pushed commit and redeploy.
+services:
+  montecarlo:
+    image: python:3.13-slim
+    container_name: montecarlo
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      APP_REF: "3010234876b779edbf7beb79eb1e298f5ee7d9e2"
+      HOME: /tmp
+      PYTHONUNBUFFERED: "1"
+    command:
+      - sh
+      - -ec
+      - |
+        cd /tmp
+        if [ ! -f app/.ready ]; then
+          rm -rf app venv && mkdir app
+          python -c "import os,urllib.request as u; u.urlretrieve('https://codeload.github.com/edmartin-GIT/montecarlo-portfolio-simulator/tar.gz/'+os.environ['APP_REF'],'app.tgz')"
+          tar xzf app.tgz -C app --strip-components=1
+          python -m venv venv
+          venv/bin/pip install --no-cache-dir -r app/requirements.txt
+          touch app/.ready
+        fi
+        cd app
+        exec ../venv/bin/streamlit run app.py --server.port=8501 --server.address=0.0.0.0 --server.headless=true --server.fileWatcherType=none --browser.serverAddress=montecarlo.curiositylogic.cloud --browser.gatherUsageStats=false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 240s
+    mem_limit: 1536m
+    cpus: 1.0
+    pids_limit: 256
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    networks: [root_default]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=root_default"
+      - "traefik.http.routers.montecarlo.rule=Host(`montecarlo.curiositylogic.cloud`)"
+      - "traefik.http.routers.montecarlo.entrypoints=websecure"
+      - "traefik.http.routers.montecarlo.tls=true"
+      - "traefik.http.routers.montecarlo.tls.certresolver=mytlschallenge"
+      - "traefik.http.services.montecarlo.loadbalancer.server.port=8501"
+
+networks:
+  root_default:
+    external: true
