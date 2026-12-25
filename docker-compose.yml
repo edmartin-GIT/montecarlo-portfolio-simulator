@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     user: "1000:1000"
     environment:
-      APP_REF: "3010234876b779edbf7beb79eb1e298f5ee7d9e2"
+      APP_REF: "3266718c0342cdb632ef0e0f6f081db97e8fddd9"
       HOME: /tmp
       PYTHONUNBUFFERED: "1"
     command:
@@ -24,14 +24,14 @@ services:
           touch app/.ready
         fi
         cd app
-        exec ../venv/bin/streamlit run app.py --server.port=8501 --server.address=0.0.0.0 --server.headless=true --server.fileWatcherType=none --browser.serverAddress=montecarlo.curiositylogic.cloud --browser.gatherUsageStats=false
+        exec ../venv/bin/uvicorn app:app --host 0.0.0.0 --port 8000 --no-server-header
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=4)"]
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=4)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 240s
-    mem_limit: 1536m
+    mem_limit: 1g
     cpus: 1.0
     pids_limit: 256
     cap_drop: [ALL]
@@ -47,7 +47,7 @@ services:
       - "traefik.http.routers.montecarlo.entrypoints=websecure"
       - "traefik.http.routers.montecarlo.tls=true"
       - "traefik.http.routers.montecarlo.tls.certresolver=mytlschallenge"
-      - "traefik.http.services.montecarlo.loadbalancer.server.port=8501"
+      - "traefik.http.services.montecarlo.loadbalancer.server.port=8000"
 
 networks:
   root_default:
