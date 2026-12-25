@@ -41,7 +41,7 @@ def match_weights(holdings, prices):
     return prices[found], arr / arr.sum(), missing
 
 
-def simulate_paths(mean, vol, days, simulations, initial, rng):
+def simulate_paths(log_drift, vol, days, simulations, initial, rng):
     """Step all runs forward one day at a time, so memory does not grow with `days`."""
     chart_days = np.unique(np.linspace(0, days, min(days + 1, CHART_POINTS)).round().astype(int))
     keep = set(chart_days.tolist())
@@ -49,7 +49,7 @@ def simulate_paths(mean, vol, days, simulations, initial, rng):
     samples = [np.full(SAMPLE_PATHS, float(initial))]
     log_growth = np.zeros(simulations)
     for day in range(1, days + 1):
-        log_growth += rng.normal(mean, vol, simulations)
+        log_growth += rng.normal(log_drift, vol, simulations)
         if day in keep:
             values = initial * np.exp(log_growth)
             bands.append(np.percentile(values, PERCENTILES))
@@ -102,8 +102,11 @@ def run(prices, holdings, initial, days, simulations, tail_pct, rng=None):
     mean = float(returns.mean().to_numpy() @ weights)
     variance = float(weights @ returns.cov().to_numpy() @ weights)
     vol = float(np.sqrt(max(variance, 0.0)))
+    # `mean` is a simple return but paths grow by exp(). Without this conversion,
+    # growth is overstated by about half the variance every day.
+    log_drift = float(np.log1p(mean) - variance / 2)
     chart_days, bands, samples, final = simulate_paths(
-        mean, vol, days, simulations, initial, rng
+        log_drift, vol, days, simulations, initial, rng
     )
 
     var_value = float(np.percentile(final, tail_pct))

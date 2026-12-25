@@ -97,6 +97,15 @@ def test_simulation_matches_lognormal_theory():
     assert np.log(final).std() == pytest.approx(vol * np.sqrt(days), rel=0.01)
 
 
+def test_average_result_compounds_the_average_daily_return():
+    prices = fake_download(["TSLA"])["Close"]
+    r = simulation.run(
+        prices, [("TSLA", 100)], 10000, 252, 50000, 5, np.random.default_rng(1)
+    )
+    expected = 10000 * (1 + r["portfolio"]["daily_return"] / 100) ** 252
+    assert r["results"]["mean"] == pytest.approx(expected, rel=0.02)
+
+
 def test_summary_is_consistent(client):
     r = post(client, ("AAPL", 40), ("MSFT", 40), ("TSLA", 20), days=1260, simulations=50000).json()
     assert sum(s["probability"] for s in r["scenarios"]) == pytest.approx(100)
